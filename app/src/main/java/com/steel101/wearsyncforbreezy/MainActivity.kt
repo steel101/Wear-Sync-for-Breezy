@@ -85,7 +85,7 @@ class MainActivity : ComponentActivity() {
             .build()
 
         val syncRequest = PeriodicWorkRequestBuilder<WeatherSyncWorker>(
-            30L, TimeUnit.MINUTES
+            1L, TimeUnit.HOURS
         )
             .setConstraints(constraints)
             .build()

@@ -59,23 +59,30 @@ object GooglePlaySyncManager : WeatherSyncManager {
                     val primary = locations[0]
                     RadarUtils.fetchRadarMetadata("radar")?.let { (host, frames) ->
                         val pastFrames = frames.filter { !it.isForecast }.takeLast(5)
-                        
-                        rootMap.putInt("radar_frame_count", pastFrames.size)
+                        val newestFrameTime = pastFrames.lastOrNull()?.time ?: 0L
 
-                        for (z in 4..12) {
-                            val baseAndLabelTiles = RadarUtils.getBaseAndLabelTiles(context, primary.longitude, primary.latitude, z, "Satellite")
-                            pastFrames.forEachIndexed { idx, frame ->
-                                val bitmap = RadarUtils.getCompositedRadarBitmap(context, host, frame, primary.longitude, primary.latitude, z, "Satellite", baseAndLabelTiles)
-                                bitmap?.let {
-                                    val asset = createAssetFromBitmap(it)
-                                    rootMap.putAsset("radar_${z}_$idx", asset)
+                        val prefs = context.getSharedPreferences("wear_sync_prefs", Context.MODE_PRIVATE)
+                        val lastSyncedTime = prefs.getLong("last_radar_sync_time_${primary.latitude}_${primary.longitude}", 0L)
+
+                        if (newestFrameTime > lastSyncedTime) {
+                            rootMap.putInt("radar_frame_count", pastFrames.size)
+
+                            for (z in 4..12) {
+                                val baseAndLabelTiles = RadarUtils.getBaseAndLabelTiles(context, primary.longitude, primary.latitude, z, "Satellite")
+                                pastFrames.forEachIndexed { idx, frame ->
+                                    val bitmap = RadarUtils.getCompositedRadarBitmap(context, host, frame, primary.longitude, primary.latitude, z, "Satellite", baseAndLabelTiles)
+                                    bitmap?.let {
+                                        val asset = createAssetFromBitmap(it)
+                                        rootMap.putAsset("radar_${z}_$idx", asset)
+                                    }
                                 }
                             }
-                        }
 
-                        // Send another update with radar frames
-                        val radarRequest = putDataMapReq.asPutDataRequest().setUrgent()
-                        Wearable.getDataClient(context).putDataItem(radarRequest).await()
+                            // Send another update with radar frames (non-urgent for better battery life)
+                            val radarRequest = putDataMapReq.asPutDataRequest()
+                            Wearable.getDataClient(context).putDataItem(radarRequest).await()
+                            prefs.edit().putLong("last_radar_sync_time_${primary.latitude}_${primary.longitude}", newestFrameTime).apply()
+                        }
 
                         context.getSharedPreferences("weather_prefs", Context.MODE_PRIVATE)
                             .edit()

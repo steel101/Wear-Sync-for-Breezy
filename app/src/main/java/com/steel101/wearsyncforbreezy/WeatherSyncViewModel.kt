@@ -116,7 +116,7 @@ class WeatherSyncViewModel : ViewModel() {
                 .setRequiredNetworkType(NetworkType.CONNECTED)
                 .build()
 
-            val syncRequest = PeriodicWorkRequestBuilder<WeatherSyncWorker>(30, TimeUnit.MINUTES)
+            val syncRequest = PeriodicWorkRequestBuilder<WeatherSyncWorker>(1, TimeUnit.HOURS)
                 .setConstraints(constraints)
                 .build()
 
@@ -125,7 +125,7 @@ class WeatherSyncViewModel : ViewModel() {
                 ExistingPeriodicWorkPolicy.KEEP,
                 syncRequest
             )
-            Log.d(TAG, "Background sync scheduled every 30 mins")
+            Log.d(TAG, "Background sync scheduled every 1 hour")
         } else {
             workManager.cancelUniqueWork("WeatherSyncWork")
             Log.d(TAG, "Background sync cancelled")
